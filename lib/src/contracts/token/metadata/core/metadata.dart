@@ -1,0 +1,48 @@
+import 'package:ton_wallet_sdk/src/boc/boc.dart';
+import 'package:blockchain_utils/blockchain_utils.dart';
+import 'package:ton_wallet_sdk/src/contracts/token/metadata/metadata.dart';
+import 'package:ton_wallet_sdk/src/serialization/serialization.dart';
+
+enum TokenContentType { unknown, offchain, onchain }
+
+abstract class TokenMetadata with JsonSerialization {
+  TokenContentType get type;
+  const TokenMetadata();
+  Cell toContent();
+  T cast<T extends TokenMetadata>() {
+    if (this is! T) {
+      throw BuError(
+        DefaultErrorType.castFailed,
+        'Invalid token metadata casting. expected: $runtimeType got: $T',
+      );
+    }
+    return this as T;
+  }
+}
+
+abstract class NFTMetadata extends TonSerialization {
+  const NFTMetadata();
+  Cell toContent({bool collectionless = false});
+  factory NFTMetadata.deserialize(Slice slice) {
+    try {
+      if (slice.remainingRefs == 0) {
+        return NFTItemMetadata.deserialize(slice);
+      }
+      if (slice.remainingRefs == 2) {
+        return NFTCollectionMetadata.deserialize(slice);
+      }
+    } catch (_) {}
+    return NFTRawMetadata(slice.asCell());
+  }
+  T cast<T extends NFTMetadata>() {
+    if (this is! T) {
+      throw BuError(
+        DefaultErrorType.castFailed,
+        'Invalid metadata casting. expected: $runtimeType got: $T',
+      );
+    }
+    return this as T;
+  }
+}
+
+enum OnChainMetadataFormat { snake, chunked }

@@ -1,0 +1,12 @@
+import 'package:ton_wallet_sdk/src/contracts/core/core.dart';
+import 'package:ton_wallet_sdk/src/contracts/wallet_contracts/types/transfer_params/highload.dart';
+import 'package:ton_wallet_sdk/src/contracts/wallet_contracts/core/core/core.dart';
+
+abstract class HighloadWallets<T extends ContractState>
+    extends WalletContract<T, HighloadTransferParams> {
+  HighloadWallets({
+    required T? stateInit,
+    required super.address,
+    required super.chainId,
+  }) : super(workchain: address.workchain, state: stateInit);
+}
