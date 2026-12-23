@@ -1,4 +1,9 @@
+export '../network/ton_client_factory.dart';
+export '../network/ton_network_config.dart';
+export '../network/http_ton_service_provider.dart';
 export 'derivation_profile.dart';
+export 'ton_wallet_config.dart';
+export 'ton_wallet_binding.dart';
 export 'hd/hd_exports.dart';
 export 'mnemonic_profile.dart';
 export 'network_id.dart';

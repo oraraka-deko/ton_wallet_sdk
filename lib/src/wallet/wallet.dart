@@ -1,6 +1,7 @@
 import 'package:blockchain_utils/blockchain_utils.dart';
 import 'package:ton_wallet_sdk/src/provider/api/client/client.dart';
 
+import 'ton_wallet_config.dart';
 import 'hd/chains/supported_chain.dart';
 import 'hd/mnemonic_wallet.dart';
 import 'mnemonic_profile.dart';
@@ -32,6 +33,7 @@ class Wallet {
     String bip39Passphrase = '',
     String tonPassword = '',
     bool testnetTon = false,
+    TonWalletConfig tonConfig = TonWalletConfig.mainnetV4,
   }) async {
     final words = switch (mnemonicProfile) {
       MnemonicProfile.bip39 || MnemonicProfile.bip39TonEd25519 => () {
@@ -59,6 +61,7 @@ class Wallet {
       bip39Passphrase: bip39Passphrase,
       tonPassword: tonPassword,
       testnetTon: testnetTon,
+      tonConfig: tonConfig.copyWith(testnet: testnetTon),
     );
   }
 
@@ -69,6 +72,7 @@ class Wallet {
     String bip39Passphrase = '',
     String tonPassword = '',
     bool testnetTon = false,
+    TonWalletConfig tonConfig = TonWalletConfig.mainnetV4,
   }) async {
     TonDerivedWallet? ton;
     if (mnemonicProfile == MnemonicProfile.tonNative ||
@@ -78,7 +82,7 @@ class Wallet {
         profile: mnemonicProfile,
         password: tonPassword,
         passphrase: bip39Passphrase,
-        testnet: testnetTon,
+        config: tonConfig.copyWith(testnet: testnetTon),
       );
     } else {
       MnemonicWallet.validateMnemonic(mnemonicWords.join(' '));

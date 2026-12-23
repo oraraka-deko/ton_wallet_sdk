@@ -120,3 +120,64 @@ class TonJettonBalance with JsonSerialization {
     };
   }
 }
+
+/// NFT item summary for wallet listings (metadata may be untrusted).
+class TonNftItemSummary with JsonSerialization {
+  final String itemAddress;
+  final String? collectionAddress;
+  final BigInt index;
+  final String? name;
+  final String? description;
+  final String? imageUrl;
+  final String? ownerAddress;
+  final bool verifiedOnChain;
+
+  const TonNftItemSummary({
+    required this.itemAddress,
+    this.collectionAddress,
+    required this.index,
+    this.name,
+    this.description,
+    this.imageUrl,
+    this.ownerAddress,
+    this.verifiedOnChain = false,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'item_address': itemAddress,
+        'collection_address': collectionAddress,
+        'index': index.toString(),
+        'name': name,
+        'description': description,
+        'image_url': imageUrl,
+        'owner_address': ownerAddress,
+        'verified_on_chain': verifiedOnChain,
+      };
+}
+
+/// Lightweight transaction row for history views.
+class TonTransactionSummary with JsonSerialization {
+  final String? hash;
+  final String? logicalTime;
+  final int? unixTime;
+  final BigInt? totalFeesNanoton;
+  final String? account;
+
+  const TonTransactionSummary({
+    this.hash,
+    this.logicalTime,
+    this.unixTime,
+    this.totalFeesNanoton,
+    this.account,
+  });
+
+  @override
+  Map<String, dynamic> toJson() => {
+        'hash': hash,
+        'logical_time': logicalTime,
+        'unix_time': unixTime,
+        'total_fees_nanoton': totalFeesNanoton?.toString(),
+        'account': account,
+      };
+}

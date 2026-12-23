@@ -646,6 +646,110 @@ mixin TonQuickClientApi {
       },
     );
   }
+
+  /// NFT items owned by [owner] (indexer; metadata is not fully trusted).
+  Future<List<TonNftItemSummary>> getAccountNfts({
+    required String owner,
+    int? limit,
+    int? offset,
+  }) {
+    return mapProviderApi(
+      onTonCenter: () async {
+        final res = await provider.request(
+          toncenter_v3.TonCenterV3GetNftItems(
+            ownerAddress: owner,
+            limit: limit?.toString(),
+            offset: offset?.toString(),
+          ),
+        );
+        return [
+          for (final e in res.nftItems ?? const <toncenter_v3_models.NFTItem>[])
+            TonNftItemSummary(
+              itemAddress: e.address ?? '',
+              collectionAddress: e.collectionAddress,
+              index: BigintUtils.tryParse(e.index ?? '') ?? BigInt.zero,
+              name: e.content?['name']?.toString(),
+              description: e.content?['description']?.toString(),
+              imageUrl: e.content?['image']?.toString(),
+              ownerAddress: e.ownerAddress,
+              verifiedOnChain: false,
+            ),
+        ];
+      },
+      onTonApi: () async {
+        final res = await provider.request(
+          tonapi.TonApiGetAccountNftItems(
+            accountId: owner,
+            limit: limit,
+            offset: offset,
+          ),
+        );
+        return [
+          for (final e in res.nftItems)
+            TonNftItemSummary(
+              itemAddress: e.address,
+              collectionAddress: e.collection?.address,
+              index: e.index,
+              name: e.metadata['name']?.toString(),
+              description: e.metadata['description']?.toString(),
+              imageUrl: (e.previews != null && e.previews!.isNotEmpty)
+                  ? e.previews!.first.url
+                  : e.metadata['image']?.toString(),
+              ownerAddress: e.owner?.address,
+              verifiedOnChain: e.verified,
+            ),
+        ];
+      },
+    );
+  }
+
+  /// Account transaction history (paginated).
+  Future<List<TonTransactionSummary>> getAccountTransactions({
+    required String account,
+    int limit = 20,
+    int offset = 0,
+  }) {
+    return mapProviderApi(
+      onTonCenter: () async {
+        final res = await provider.request(
+          toncenter_v3.TonCenterV3GetTransactions(
+            account: account,
+            limit: limit.toString(),
+            offset: offset.toString(),
+            sort: 'desc',
+          ),
+        );
+        return [
+          for (final tx in res.transactions ?? const [])
+            TonTransactionSummary(
+              hash: tx.hash,
+              logicalTime: tx.lt,
+              unixTime: tx.now,
+              totalFeesNanoton: BigintUtils.tryParse(tx.totalFees ?? ''),
+              account: tx.account,
+            ),
+        ];
+      },
+      onTonApi: () async {
+        final res = await provider.request(
+          tonapi.TonApiGetBlockchainAccountTransactions(
+            accountId: account,
+            limit: limit,
+          ),
+        );
+        return [
+          for (final tx in res.transactions)
+            TonTransactionSummary(
+              hash: tx.hash,
+              logicalTime: tx.lt.toString(),
+              unixTime: tx.utime.toInt(),
+              totalFeesNanoton: tx.totalFees,
+              account: account,
+            ),
+        ];
+      },
+    );
+  }
 }
 
 /// Normalizes a hash to lowercase hex so hex and base64(/url) spellings of
