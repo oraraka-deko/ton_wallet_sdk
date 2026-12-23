@@ -67,6 +67,18 @@ Existing jetton listing uses `getAccountJettons` (Stage 3 engine).
 - Pass Toncenter API keys via `TonNetworkConfig` or your own `TonServiceProvider`.
 - Private keys remain in `TonPrivateKey` / binding; they are not sent to RPC.
 
+## Live integration tests (jettons & NFTs)
+
+```sh
+# PowerShell
+$env:TON_LIVE_TEST='1'
+dart test test/live/live_ton_wallet_jetton_nft_test.dart
+```
+
+Covers: TonAPI jetton/NFT discovery via `TonWallet.watch`, on-chain `get_wallet_address` + balance for TST, Toncenter v3 `getAccountJettons` / `getAccountNfts`, transaction history, and signing `transferNFT` / `transferJetton` BOC (no broadcast). `transferJetton` BOC is skipped unless the example signing wallet has a deployed jetton wallet for TST.
+
+Optional: `TONCENTER_TESTNET_API_KEY` for better Toncenter rate limits. Fixtures live in `test/live/live_test_support.dart` (`liveTestnetAssetOwnerRaw`, TST jetton master, sample NFT item).
+
 ## Not yet in the facade
 
 - Fee estimation wrapper (use `estimateFee` on `TonQuickClientApi`)

@@ -118,6 +118,7 @@ class NFTItemContract<E extends WalletContractTransferParams>
     bool? bounce,
     bool bounced = false,
     Cell? body,
+    TonTransactionAction action = TonTransactionAction.broadcast,
   }) async {
     return _sendTransaction(
       params: params,
@@ -128,6 +129,7 @@ class NFTItemContract<E extends WalletContractTransferParams>
       bounce: bounce,
       bounced: bounced,
       timeout: timeout,
+      action: action,
     );
   }
 

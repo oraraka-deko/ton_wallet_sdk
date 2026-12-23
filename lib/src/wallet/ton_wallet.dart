@@ -1,36 +1,114 @@
 import 'package:ton_wallet_sdk/ton_wallet_sdk.dart';
 
-import '../models/asset.dart';
+import 'mnemonic_profile.dart';
+import 'network_id.dart';
 import 'ton_derivation.dart';
+import 'wallet_account.dart';
 
 /// Application-facing TON wallet API (balances, transfers, jettons, NFTs).
 class TonWallet {
-  TonWallet({
-    required this.derived,
+  TonWallet._({
     required this.client,
-  });
+    this.derived,
+    this.watchOwnerAddress,
+    this.watchTestnet = false,
+  }) : assert(derived != null || watchOwnerAddress != null);
 
-  final TonDerivedWallet derived;
+  /// Hot wallet with derived keys.
+  factory TonWallet({
+    required TonDerivedWallet derived,
+    required TonQuickClient client,
+  }) {
+    return TonWallet._(derived: derived, client: client);
+  }
+
+  /// Read-only facade for indexer calls (jettons, NFTs, history).
+  factory TonWallet.watch({
+    required String ownerAddress,
+    required TonQuickClient client,
+    bool testnet = false,
+  }) {
+    return TonWallet._(
+      client: client,
+      watchOwnerAddress: ownerAddress,
+      watchTestnet: testnet,
+    );
+  }
+
+  /// Testing / custom binding without a mnemonic profile.
+  factory TonWallet.fromBinding({
+    required TonWalletBinding binding,
+    required TonQuickClient client,
+  }) {
+    final friendly =
+        binding.address.toFriendly(testOnly: binding.config.testnet);
+    return TonWallet._(
+      client: client,
+      derived: TonDerivedWallet(
+        account: WalletAccount(
+          networkId: NetworkId.ton,
+          address: friendly.toString(),
+          derivationPath: 'n/a',
+          publicKeyHex: binding.publicKey.toHex(),
+          privateKeyHex: binding.privateKey.toHex(),
+        ),
+        binding: binding,
+        mnemonicProfile: MnemonicProfile.tonNative,
+      ),
+    );
+  }
+
+  final TonDerivedWallet? derived;
   final TonQuickClient client;
+  final String? watchOwnerAddress;
+  final bool watchTestnet;
 
-  TonWalletBinding get binding => derived.binding;
+  bool get isWatchOnly => derived == null;
 
-  TonAddress get address => derived.address;
+  TonWalletBinding get binding {
+    _requireSigner();
+    return derived!.binding;
+  }
 
-  TonPrivateKey get signer => derived.privateKey;
+  String get _ownerAddress =>
+      derived?.account.address ?? watchOwnerAddress!;
 
-  VersionedWalletContract get contract => derived.contract;
+  bool get _isTestnet =>
+      derived?.binding.config.testnet ?? watchTestnet;
+
+  TonAddress get address {
+    if (derived != null) return derived!.address;
+    return TonAddress(_ownerAddress);
+  }
+
+  TonPrivateKey get signer {
+    _requireSigner();
+    return derived!.privateKey;
+  }
+
+  VersionedWalletContract get contract {
+    _requireSigner();
+    return derived!.contract;
+  }
 
   WalletVersion get walletVersion => binding.walletVersion;
 
-  Future<BigInt> getBalance() => client.getBalance(derived.address);
+  void _requireSigner() {
+    if (isWatchOnly) {
+      throw StateError('Operation requires a signing wallet, not watch-only.');
+    }
+  }
+
+  Future<BigInt> getBalance() => client.getBalance(address);
 
   Future<AccountStateResponse> getAccountState() =>
-      client.getAccountState(derived.address);
+      client.getAccountState(address);
 
-  Future<int> getSeqno() => client.getWalletSeqno(derived.address);
+  Future<int> getSeqno() {
+    _requireSigner();
+    return client.getWalletSeqno(derived!.address);
+  }
 
-  /// Sends [amountNanoton] to [recipient] (integer nanotons).
   Future<String> sendTon({
     required String recipient,
     required BigInt amountNanoton,
@@ -38,6 +116,7 @@ class TonWallet {
     bool? bounce,
     TonTransactionAction action = TonTransactionAction.broadcast,
   }) async {
+    _requireSigner();
     final dest = TonAddress(recipient);
     return binding.sendTon(
       recipient: dest,
@@ -49,24 +128,23 @@ class TonWallet {
     );
   }
 
-  /// Lists jetton balances for this wallet (indexer-backed metadata may be
-  /// unverified — check [TonJettonBalance] fields and contract addresses).
   Future<List<TonJettonBalance>> getJettons({int? limit, int? offset}) {
     return client.getAccountJettons(
-      owner: derived.account.address,
+      owner: _ownerAddress,
       limit: limit,
       offset: offset,
     );
   }
 
-  /// Transfers fungible jettons from this wallet.
   Future<String> transferJetton({
     required String jettonMasterAddress,
     required String recipientAddress,
     required BigInt jettonAmount,
     BigInt? forwardTonAmount,
     BigInt? attachedTon,
+    TonTransactionAction action = TonTransactionAction.broadcast,
   }) async {
+    _requireSigner();
     final forward = forwardTonAmount ?? BigInt.zero;
     final tonAttached = attachedTon ?? TonHelper.toNanoGrams('0.05');
     final master = TonAddress(jettonMasterAddress);
@@ -83,31 +161,32 @@ class TonWallet {
       signerParams: binding.signerParams(),
       client: client,
       amount: tonAttached,
+      action: action,
       operation: JettonWalletTransfer(
         amount: jettonAmount,
         destination: TonAddress(recipientAddress),
         forwardTonAmount: forward,
-        responseDestination: derived.address,
+        responseDestination: derived!.address,
       ),
     );
   }
 
-  /// NFT items owned by this wallet (indexer / API metadata).
   Future<List<TonNftItemSummary>> getNFTs({int? limit, int? offset}) {
     return client.getAccountNfts(
-      owner: derived.account.address,
+      owner: _ownerAddress,
       limit: limit,
       offset: offset,
     );
   }
 
-  /// Transfers an NFT item to [newOwnerAddress].
   Future<String> transferNFT({
     required String nftItemAddress,
     required String newOwnerAddress,
     BigInt? forwardAmount,
     BigInt? attachedTon,
+    TonTransactionAction action = TonTransactionAction.broadcast,
   }) async {
+    _requireSigner();
     final forward = forwardAmount ?? BigInt.zero;
     final tonAttached = attachedTon ?? TonHelper.toNanoGrams('0.05');
     final item = await NFTItemContract.fromAddress(
@@ -119,6 +198,7 @@ class TonWallet {
       params: binding.signerParams(),
       client: client,
       amount: tonAttached,
+      action: action,
       operation: NFTItemTransfer(
         newOwnerAddress: TonAddress(newOwnerAddress),
         forwardAmount: forward,
@@ -126,23 +206,21 @@ class TonWallet {
     );
   }
 
-  /// Recent account transactions (newest first when supported by the API).
   Future<List<TonTransactionSummary>> getTransactions({
     int limit = 20,
     int offset = 0,
   }) {
     return client.getAccountTransactions(
-      account: derived.account.address,
+      account: _ownerAddress,
       limit: limit,
       offset: offset,
     );
   }
 
-  /// Maps a jetton row to the unified [Asset] model.
   Asset jettonAsAsset(TonJettonBalance jetton) {
-    final networkId = binding.config.testnet ? 'ton-testnet' : 'ton';
+    final networkId = _isTestnet ? 'ton-testnet' : 'ton';
     return Asset(
-      id: '${networkId}:jetton:${jetton.minter}',
+      id: '$networkId:jetton:${jetton.minter}',
       networkId: networkId,
       symbol: jetton.symbol ?? 'JETTON',
       name: jetton.name ?? 'Jetton',
@@ -155,7 +233,7 @@ class TonWallet {
   }
 
   Asset nativeTonAsset() {
-    final networkId = binding.config.testnet ? 'ton-testnet' : 'ton';
+    final networkId = _isTestnet ? 'ton-testnet' : 'ton';
     return Asset(
       id: '$networkId:native',
       networkId: networkId,

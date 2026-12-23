@@ -305,6 +305,29 @@ void quickClientOfflineTest() {
       expect(list.first.name, 'T');
     });
 
+    test('getAccountNfts tonApi maps items', () async {
+      final quick = stubQuick({
+        '/v2/accounts/EQo/nfts': {
+          'nft_items': [
+            {
+              'address': 'EQnft',
+              'index': 1,
+              'verified': true,
+              'trust': 'none',
+              'approved_by': [],
+              'metadata': {'name': 'A', 'description': 'B'},
+              'owner': {'address': 'EQo', 'is_scam': false, 'is_wallet': true},
+            },
+          ],
+        },
+      }, api: TonApiType.tonApi);
+      final list = await quick.getAccountNfts(owner: 'EQo', limit: 5);
+      expect(list.length, 1);
+      expect(list.first.itemAddress, 'EQnft');
+      expect(list.first.name, 'A');
+      expect(list.first.verifiedOnChain, isTrue);
+    });
+
     test('getAccountJettons tonApi maps preview', () async {
       final quick = stubQuick({
         '/v2/accounts/EQo/jettons': {
